@@ -1,5 +1,7 @@
 # Balance Guard
 
+**Русский** | [English](README_EN.md)
+
 **Дневной лимит трат на DeepSeek API.** Следит за реальным балансом, считает потраченное за день, предупреждает и — по желанию — жёстко блокирует запросы после лимита.
 
 [![license](https://img.shields.io/badge/license-MIT-4b6fff)](LICENSE)
