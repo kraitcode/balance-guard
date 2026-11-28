@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balance Guard — дневной лимит DeepSeek</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --line: #262d38; --text: #e6edf3; --muted: #8b949e;
+    --accent: #4b6fff; --ok: #2f9e63; --warn: #f0a441; --bad: #e5534b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif; padding: 24px;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; display: grid; gap: 16px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .hero { display: grid; gap: 10px; }
+  .hero .row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .big { font-size: 40px; font-weight: 700; letter-spacing: -.5px; }
+  .big small { font-size: 16px; font-weight: 400; color: var(--muted); }
+  .bar { height: 12px; background: #0b0f14; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .4s ease, background .3s; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+  .stat { background: #0f141b; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .stat b { display: block; font-size: 18px; margin-top: 4px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .badge.ok { background: rgba(47,158,99,.15); color: #56d364; }
+  .badge.warn { background: rgba(240,164,65,.15); color: #f0a441; }
+  .badge.bad { background: rgba(229,83,75,.15); color: #ff7b72; }
+  .badge.pause { background: rgba(75,111,255,.15); color: #8aa4ff; }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font: inherit; color: var(--text); background: #21262d; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  }
+  button:hover { border-color: #3d4654; }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  button.ghost { background: transparent; }
+  button.danger { background: rgba(229,83,75,.14); border-color: rgba(229,83,75,.4); color: #ff7b72; }
+  input[type=number], input[type=text] {
+    font: inherit; color: var(--text); background: #0b0f14; border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; width: 100%;
+  }
+  .field { display: grid; gap: 6px; }
+  .field label { font-size: 13px; color: var(--muted); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  .right { text-align: right; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #21262d; border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; opacity: 0; transform: translateY(8px); transition: .25s; }
+  .toast.show { opacity: 1; transform: none; }
+  .pause-box { border-color: rgba(75,111,255,.45); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Balance Guard</h1>
+    <div class="muted" id="meta">загрузка…</div>
+  </header>
+
+  <section class="card hero">
+    <div class="row">
+      <div>
+        <div class="muted">Потрачено сегодня</div>
+        <div class="big"><span id="spent">0</span><small> ¥ из <span id="limitLabel">2</span> ¥</small></div>
+      </div>
+      <span class="badge ok" id="stateBadge">—</span>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="row muted">
+      <span id="pct">0%</span>
+      <span id="resetIn"></span>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="stat"><span class="muted">Баланс сейчас</span><b id="balance">—</b></div>
+    <div class="stat"><span class="muted">База дня</span><b id="baseline">—</b></div>
+    <div class="stat"><span class="muted">Хватит примерно</span><b id="forecast">—</b></div>
+    <div class="stat"><span class="muted">Прокси</span><b id="proxyState">—</b></div>
+  </section>
+
+  <section class="card pause-box">
+    <h2>Проектный режим — отключить лимит</h2>
+    <div class="btns" id="pauseBtns">
+      <button data-minutes="60">1 час</button>
+      <button data-minutes="240">4 часа</button>
+      <button data-until="tomorrow">До утра (08:00)</button>
+      <button data-forever="1">Бессрочно</button>
+      <button class="danger" id="resumeBtn" hidden>Вернуть лимит</button>
+    </div>
+    <div class="row2" style="margin-top:12px">
+      <div class="field"><label>Причина (для журнала)</label><input id="pauseReason" type="text" placeholder="например: большой проект, релиз"></div>
+      <div class="field"><label>Свой срок (минут)</label><input id="pauseMinutes" type="number" min="1" placeholder="90"></div>
+    </div>
+    <div class="btns" style="margin-top:10px">
+      <button id="pauseCustom">Отключить на свой срок</button>
+    </div>
+    <p class="muted" id="pausedInfo" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Настройки</h2>
+    <div class="row2">
+      <div class="field"><label>Лимит, ¥/день (0 — не ограничивать)</label><input id="limitInput" type="number" min="0" step="0.1"></div>
+      <div class="field"><label>Опрос баланса, сек</label><input id="pollInput" type="number" min="10" max="3600"></div>
+    </div>
+    <div class="btns" style="margin-top:12px">
+      <button class="primary" id="saveCfg">Сохранить</button>
+      <button class="ghost" id="refreshBtn">Проверить баланс</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Жёсткая блокировка</h2>
+    <p class="muted" style="margin-top:0">
+      Прокси слушает <code>127.0.0.1:<span id="proxyPort">18960</span></code>. Включение прописывает его
+      в <code>opencode.json</code> (с резервной копией) — после лимита POST-запросы получают 429.
+      Нужен перезапуск OpenCode.
+    </p>
+    <div class="btns">
+      <button id="proxyToggle">Включить прокси</button>
+      <button class="ghost" id="proxyRestore">Откатить opencode.json</button>
+    </div>
+    <p class="muted" id="proxyNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>История</h2>
+    <table>
+      <thead><tr><th>День</th><th class="right">База</th><th class="right">Потрачено</th><th class="right">Лимит</th></tr></thead>
+      <tbody id="history"><tr><td colspan="4" class="muted">пока пусто</td></tr></tbody>
+    </table>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id)
+let current = null
+let toastTimer = null
+
+function toast(text, bad) {
+  const el = $('toast')
+  el.textContent = text
+  el.style.borderColor = bad ? 'rgba(229,83,75,.5)' : 'rgba(47,158,99,.5)'
+  el.classList.add('show')
+  clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3500)
+}
+
+async function api(url, options) {
+  const response = await fetch(url, options)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok || (data && data.error && !('ok' in data))) throw new Error(data.error || 'ошибка запроса')
+  return data
+}
+
+function render(data) {
+  current = data
+  $('spent').textContent = data.spent.toFixed(2)
+  $('limitLabel').textContent = data.limit.toFixed(2)
+  $('balance').textContent = data.balance.toFixed(2) + ' ¥'
+  $('baseline').textContent = data.baseline.toFixed(2) + ' ¥'
+  $('forecast').textContent = data.forecastDays == null ? '—' : data.forecastDays + ' дн.'
+  $('proxyState').textContent = data.proxy.running ? (data.proxy.enabled ? 'включён' : 'готов') : 'остановлен'
+  $('proxyPort').textContent = data.proxy.port
+
+  const percent = Math.min(1, data.percent)
+  $('pct').textContent = Math.round(data.percent * 100) + '%'
+  const bar = $('bar')
+  bar.style.width = Math.max(2, percent * 100) + '%'
+  bar.style.background = data.percent >= 1 ? 'var(--bad)' : data.percent >= 0.8 ? 'var(--warn)' : 'var(--ok)'
+
+  const hours = Math.floor(data.resetInMs / 3600000)
+  const minutes = Math.floor((data.resetInMs % 3600000) / 60000)
+  $('resetIn').textContent = 'до сброса: ' + hours + ' ч ' + minutes + ' мин'
+
+  const badge = $('stateBadge')
+  if (data.paused) {
+    badge.className = 'badge pause'
+    badge.textContent = 'лимит отключён'
+  } else if (data.blocked) {
+    badge.className = 'badge bad'
+    badge.textContent = 'лимит исчерпан — блокировка'
+  } else if (data.percent >= 0.8) {
+    badge.className = 'badge warn'
+    badge.textContent = 'почти лимит'
+  } else {
+    badge.className = 'badge ok'
+    badge.textContent = 'в норме'
+  }
+
+  const pausedInfo = $('pausedInfo')
+  if (data.paused) {
+    pausedInfo.hidden = false
+    const until = data.pausedUntil === 'forever' ? 'бессрочно' : new Date(data.pausedUntil).toLocaleString('ru-RU')
+    pausedInfo.textContent = 'Отключено: ' + until + (data.pauseReason ? ' — ' + data.pauseReason : '')
+  } else {
+    pausedInfo.hidden = true
+  }
+  $('resumeBtn').hidden = !data.paused
+
+  if (document.activeElement !== $('limitInput')) $('limitInput').value = data.limit
+  if (document.activeElement !== $('pollInput')) $('pollInput').value = data.config.pollSeconds
+
+  const toggle = $('proxyToggle')
+  toggle.textContent = data.proxy.enabled ? 'Выключить прокси' : 'Включить прокси'
+
+  $('meta').textContent = (data.ok ? 'обновлено ' + new Date(data.updatedAt).toLocaleTimeString('ru-RU') : 'ошибка: ' + data.error)
+  $('meta').style.color = data.ok ? '' : 'var(--bad)'
+
+  const rows = data.history.map((row) =>
+    '<tr><td>' + row.date + '</td><td class="right">' + row.baseline.toFixed(2) + ' ¥</td>'
+    + '<td class="right">' + row.spent.toFixed(2) + ' ¥</td><td class="right">' + row.limit.toFixed(2) + ' ¥</td></tr>')
+  $('history').innerHTML = rows.length ? rows.join('') : '<tr><td colspan="4" class="muted">пока пусто</td></tr>'
+}
+
+async function refresh() {
+  try { render(await api('/api/status')) } catch (error) { $('meta').textContent = 'нет связи: ' + error.message }
+}
+
+async function pause(payload) {
+  try {
+    const body = { reason: $('pauseReason').value.trim(), ...payload }
+    const data = await api('/api/pause', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    render(data)
+    toast('Лимит отключён')
+  } catch (error) { toast(error.message, true) }
+}
+
+document.querySelectorAll('#pauseBtns [data-minutes]').forEach((button) => {
+  button.onclick = () => pause({ minutes: Number(button.dataset.minutes) })
+})
+document.querySelector('#pauseBtns [data-forever]').onclick = () => pause({ forever: true })
+document.querySelector('#pauseBtns [data-until="tomorrow"]').onclick = () => {
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  tomorrow.setHours(8, 0, 0, 0)
+  pause({ until: tomorrow.toISOString() })
+}
+$('pauseCustom').onclick = () => {
+  const minutes = Number($('pauseMinutes').value)
+  if (!minutes || minutes < 1) return toast('Укажи срок в минутах', true)
+  pause({ minutes })
+}
+$('resumeBtn').onclick = async () => {
+  try { render(await api('/api/resume', { method: 'POST' })); toast('Лимит снова активен') } catch (error) { toast(error.message, true) }
+}
+$('saveCfg').onclick = async () => {
+  try {
+    const data = await api('/api/config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ limitCny: Number($('limitInput').value), pollSeconds: Number($('pollInput').value) }),
+    })
+    render(data)
+    toast('Настройки сохранены')
+  } catch (error) { toast(error.message, true) }
+}
+$('refreshBtn').onclick = async () => {
+  try { render(await api('/api/refresh')); toast('Баланс обновлён') } catch (error) { toast(error.message, true) }
+}
+$('proxyToggle').onclick = async () => {
+  try {
+    const data = await api('/api/proxy', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: !current.proxy.enabled }),
+    })
+    render(data)
+    toast(data.note || 'Готово')
+  } catch (error) { toast(error.message, true) }
+}
+$('proxyRestore').onclick = async () => {
+  try { render(await api('/api/proxy/restore', { method: 'POST' })); toast('opencode.json восстановлен') } catch (error) { toast(error.message, true) }
+}
+
+refresh()
+setInterval(refresh, 5000)
+</script>
+</body>
+</html>

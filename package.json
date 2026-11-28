@@ -1,0 +1,17 @@
+{
+  "name": "balance-guard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Дневной лимит трат DeepSeek: мониторинг баланса, уведомления и жёсткая блокировка через локальный прокси",
+  "main": "src/index.mjs",
+  "scripts": {
+    "start": "node src/index.mjs",
+    "test": "node tests/proxy.test.mjs"
+  },
+  "keywords": ["deepseek", "budget", "limit", "balance", "opencode", "proxy"],
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  }
+}
