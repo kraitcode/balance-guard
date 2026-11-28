@@ -6,7 +6,7 @@
 [![node](https://img.shields.io/badge/node-%3E%3D22-2f9e63)](package.json)
 [![deps](https://img.shields.io/badge/dependencies-zero-7da1de)](package.json)
 [![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-8b949e)](#)
-[![tests](https://github.com/demiankozlov08-lab/balance-guard/actions/workflows/tests.yml/badge.svg)](https://github.com/demiankozlov08-lab/balance-guard/actions/workflows/tests.yml)
+[![tests](https://github.com/kraitcode/balance-guard/actions/workflows/tests.yml/badge.svg)](https://github.com/kraitcode/balance-guard/actions/workflows/tests.yml)
 
 ---
 
@@ -32,7 +32,7 @@
 ## Быстрый старт
 
 ```bat
-git clone https://github.com/demiankozlov08-lab/balance-guard.git
+git clone https://github.com/kraitcode/balance-guard.git
 cd balance-guard
 start.cmd
 ```
